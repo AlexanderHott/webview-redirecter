@@ -12,5 +12,12 @@ export default defineConfig({
     provider: fontProviders.fontsource(),
     name: "Inter",
     cssVariable: "--font-inter",
-  }]
+  }],
+  i18n: {
+    locales: ["en", "fr", "de", "nl"],
+    defaultLocale: "en",
+    routing: {
+        prefixDefaultLocale: false
+    }
+  }
 });
