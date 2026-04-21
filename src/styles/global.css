@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@keyframes copy-pop {
+	0% {
+		transform: scale(1);
+	}
+
+	40% {
+		transform: scale(1.04);
+	}
+
+	100% {
+		transform: scale(1);
+	}
+}
+
+.copy-button {
+	position: relative;
+	overflow: hidden;
+}
+
+.copy-button.copy-success {
+	animation: copy-pop 420ms ease-out;
+}
+
+.copy-button.copy-success::after {
+	background: rgb(255 255 255 / 0.28);
+	border-radius: 999px;
+	content: "";
+	height: 120%;
+	left: 50%;
+	position: absolute;
+	top: 50%;
+	transform: translate(-50%, -50%) scale(1.4);
+	width: 120%;
+	animation: copy-ripple 520ms ease-out forwards;
+}
+
+@keyframes copy-ripple {
+	from {
+		opacity: 1;
+		transform: translate(-50%, -50%) scale(0);
+	}
+
+	to {
+		opacity: 0;
+		transform: translate(-50%, -50%) scale(1.5);
+	}
+}
+
+.copy-button > * {
+	position: relative;
+	z-index: 1;
+}
