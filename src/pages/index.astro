@@ -241,11 +241,11 @@ const targetUrl = import.meta.env.PUBLIC_TARGET_URL ?? "";
 				const report = detectWebviewEnvironment();
 				(window as any).__WEBVIEW_REDIRECTER_DETECTION__ = report;
 
-				// if (shouldHoldForManualOpen(report)) {
-				showManualInstructions();
-				// } else {
-				// 	window.location.replace(targetUrl);
-				// }
+				if (shouldHoldForManualOpen(report)) {
+					showManualInstructions();
+				} else {
+					window.location.replace(targetUrl);
+				}
 			}
 
 			copyButton?.addEventListener("click", copyTargetUrl);

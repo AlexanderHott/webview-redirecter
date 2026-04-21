@@ -33,16 +33,20 @@ export interface DetectionReport extends DetectionRuntime {
 }
 
 const TIKTOK_APP_RE =
-	/(tiktok|musical_ly|musically|bytedance|bytedancewebview|bytefulllocale|bytelocale|trill|aweme)/i;
+	/(tiktok|musical_ly|musically|trill|aweme|bytedancewebview)/i;
 
 const KNOWN_STANDALONE_IOS_BROWSER_RE =
-	/(crios|fxios|edgios|opios|duckduckgo|yabrowser|brave|mercury|coast)/i;
+	/(crios|fxios|edgios|opios|opt\/|duckduckgo|ddg|yabrowser|brave|mercury|coast)/i;
 
 const TIKTOK_BRIDGE_GLOBALS = [
 	"TikTokJSBridge",
 	"ttJSBridge",
 	"ttBridge",
 	"ToutiaoJSBridge",
+];
+
+const DEBUG_BRIDGE_GLOBALS = [
+	...TIKTOK_BRIDGE_GLOBALS,
 	"JSBridge",
 ];
 
@@ -64,7 +68,7 @@ export function getDetectionRuntime(): DetectionRuntime {
 			? Object.keys(messageHandlers).slice(0, 30)
 			: [],
 		bridgeGlobals: win
-			? TIKTOK_BRIDGE_GLOBALS.filter((name) => typeof win[name] !== "undefined")
+			? DEBUG_BRIDGE_GLOBALS.filter((name) => typeof win[name] !== "undefined")
 			: [],
 	};
 }
@@ -85,13 +89,20 @@ export function detectWebviewEnvironment(
 
 	const hasAppleWebKit = /AppleWebKit/i.test(ua);
 	const hasSafariToken = /Safari/i.test(ua);
+	const hasIOSWebKitWithoutSafari = isIOS && hasAppleWebKit && !hasSafariToken;
 	const hasVersionSafariToken = /Version\/[\d.]+.*Safari/i.test(ua);
 	const hasExplicitWKWebViewToken = /WKWebView/i.test(ua);
 	const hasKnownStandaloneBrowserToken =
 		KNOWN_STANDALONE_IOS_BROWSER_RE.test(ua);
 	const hasTikTokAppToken = TIKTOK_APP_RE.test(ua);
+	const hasByteDanceContextToken =
+		/(bytefulllocale|bytelocale|jssdk\/|nettype\/|revealtype\/|isdarkmode\/|channel\/app store|channel\/googleplay)/i.test(
+			ua,
+		);
 	const hasTikTokReferrer = /(^|\.)tiktok\.com/i.test(referrer);
-	const hasTikTokBridge = runtime.bridgeGlobals.length > 0;
+	const hasTikTokBridge = runtime.bridgeGlobals.some((name) =>
+		TIKTOK_BRIDGE_GLOBALS.includes(name),
+	);
 	const isSafariBrowser =
 		isIOS &&
 		hasVersionSafariToken &&
@@ -103,15 +114,11 @@ export function detectWebviewEnvironment(
 	const isLikelyIOSWebView =
 		isIOS &&
 		hasAppleWebKit &&
-		(hasExplicitWKWebViewToken ||
-			!hasSafariToken ||
-			(!isKnownStandaloneBrowser &&
-				(hasTikTokAppToken ||
-					hasTikTokBridge ||
-					runtime.hasWebkitMessageHandlers)));
+		!isKnownStandaloneBrowser &&
+		(hasExplicitWKWebViewToken || hasIOSWebKitWithoutSafari);
 
-	const isTikTokApp = hasTikTokAppToken || hasTikTokReferrer || hasTikTokBridge;
-	const isTikTokIOSWebView = isIOS && isTikTokApp;
+	const isTikTokApp = hasTikTokAppToken || hasTikTokBridge;
+	const isTikTokIOSWebView = isIOS && !isKnownStandaloneBrowser && isTikTokApp;
 	const shouldHoldForManualOpen = isTikTokIOSWebView || isLikelyIOSWebView;
 
 	const signals: DetectionSignal[] = [
@@ -135,12 +142,21 @@ export function detectWebviewEnvironment(
 		},
 		{
 			id: "tiktok-user-agent",
-			label: "TikTok or ByteDance token in user agent",
+			label: "TikTok app token in user agent",
 			matched: hasTikTokAppToken,
 			confidence: "strong",
 			detail: hasTikTokAppToken
-				? "The user agent contains TikTok, musical_ly, ByteDance, Trill, Aweme, or locale tokens commonly emitted by TikTok webviews."
-				: "No TikTok/ByteDance app token was found in the user agent.",
+				? "The user agent contains TikTok, musical_ly, Trill, Aweme, or BytedanceWebview."
+				: "No TikTok app token was found in the user agent.",
+		},
+		{
+			id: "bytedance-context-token",
+			label: "ByteDance context token in user agent",
+			matched: hasByteDanceContextToken,
+			confidence: "medium",
+			detail: hasByteDanceContextToken
+				? "The user agent includes ByteLocale, ByteFullLocale, JsSdk, NetType, RevealType, isDarkMode, or Channel tokens seen in TikTok/ByteDance webviews."
+				: "No ByteDance context token was found in the user agent.",
 		},
 		{
 			id: "wkwebview-token",
@@ -154,10 +170,10 @@ export function detectWebviewEnvironment(
 		{
 			id: "missing-safari-token",
 			label: "iOS WebKit without Safari token",
-			matched: isIOS && hasAppleWebKit && !hasSafariToken,
+			matched: hasIOSWebKitWithoutSafari,
 			confidence: "medium",
 			detail:
-				isIOS && hasAppleWebKit && !hasSafariToken
+				hasIOSWebKitWithoutSafari
 					? "Many iOS app webviews expose AppleWebKit but omit Safari."
 					: "The Safari token is present, or this does not look like iOS WebKit.",
 		},
@@ -186,7 +202,9 @@ export function detectWebviewEnvironment(
 			confidence: "weak",
 			detail: hasTikTokBridge
 				? `Found global bridge object(s): ${runtime.bridgeGlobals.join(", ")}.`
-				: "No known TikTok-like bridge globals were found.",
+				: runtime.bridgeGlobals.length > 0
+					? `Found non-specific bridge object(s): ${runtime.bridgeGlobals.join(", ")}. These are debug-only and do not prove TikTok.`
+					: "No known TikTok-like bridge globals were found.",
 		},
 		{
 			id: "tiktok-referrer",
@@ -194,7 +212,7 @@ export function detectWebviewEnvironment(
 			matched: hasTikTokReferrer,
 			confidence: "weak",
 			detail: hasTikTokReferrer
-				? `document.referrer points at TikTok: ${referrer}.`
+				? `document.referrer points at TikTok: ${referrer}. This is debug-only because Safari can preserve a TikTok referrer after the user leaves the app.`
 				: "document.referrer does not point at tiktok.com.",
 		},
 		{
