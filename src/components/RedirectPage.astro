@@ -1,14 +1,18 @@
 ---
 import "../styles/global.css";
-import { Image } from "astro:assets";
+import { Image, Font } from "astro:assets";
 import arrowPng from "../assets/arrow.png";
 
+
 interface Props {
+    locale: string;
     htmlTitle: string;
     pageTitle: string;
-    pageDescription1: string;
-    pageDescription2: string;
+    pageDescription: string;
     pageFallbackDescription: string;
+    debugLinkLabel: string;
+    copyButtonLabel: string;
+    copiedButtonLabel: string;
 }
 
 const props = Astro.props;
@@ -17,8 +21,9 @@ const targetUrl = import.meta.env.PUBLIC_TARGET_URL ?? "";
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={props.locale}>
     <head>
+        <Font cssVariable="--font-inter" />
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="robots" content="noindex" />
@@ -53,29 +58,7 @@ const targetUrl = import.meta.env.PUBLIC_TARGET_URL ?? "";
                         id="intro"
                         class="max-w-xl text-lg leading-8 text-[#514b43]"
                     >
-                        {props.pageDescription1}
-                        <span>
-                            <svg
-                                class="inline-block h-5 w-5 align-middle"
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="24"
-                                height="24"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2.4"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                aria-hidden="true"
-                            >
-                                <circle cx="12" cy="12" r="1"></circle><circle
-                                    cx="19"
-                                    cy="12"
-                                    r="1"></circle><circle cx="5" cy="12" r="1"
-                                ></circle>
-                            </svg>
-                        </span>
-                        {props.pageDescription2}
+                        {props.pageDescription}
                     </p>
                 </div>
 
@@ -93,7 +76,9 @@ const targetUrl = import.meta.env.PUBLIC_TARGET_URL ?? "";
                         <button
                             id="copy-button"
                             type="button"
-                            aria-label="Copy link"
+                            aria-label={props.copyButtonLabel}
+                            data-copy-label={props.copyButtonLabel}
+                            data-copied-label={props.copiedButtonLabel}
                             class="copy-button inline-flex items-center justify-center gap-2 p-2 rounded-md bg-[#181816] text-white shadow-sm transition hover:bg-[#2e2a24] active:scale-[0.98]"
                         >
                             <svg
@@ -122,6 +107,17 @@ const targetUrl = import.meta.env.PUBLIC_TARGET_URL ?? "";
                             </svg>
                         </button>
                     </div>
+                    <a
+                        id="debug-link"
+                        href="#detection-debug"
+                        class="inline-flex text-sm font-medium text-[#514b43] underline decoration-[#514b43]/35 underline-offset-4 hover:text-[#181816]"
+                    >
+                        {props.debugLinkLabel}
+                    </a>
+                    <pre
+                        id="detection-debug"
+                        class="hidden max-h-72 overflow-auto whitespace-pre-wrap rounded bg-[#f4efe4] p-3 text-xs leading-5 text-[#514b43]"
+                    ></pre>
                 </div>
             </section>
         </main>
@@ -134,29 +130,7 @@ const targetUrl = import.meta.env.PUBLIC_TARGET_URL ?? "";
                     {props.pageTitle}
                 </h1>
                 <p class="mt-4 text-lg leading-8 text-[#514b43]">
-                    {props.pageDescription1}
-                    <span>
-                        <svg
-                            class="inline-block h-5 w-5 align-middle"
-                            xmlns="http://www.w3.org/2000/svg"
-                            width="24"
-                            height="24"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2.4"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
-                        >
-                            <circle cx="12" cy="12" r="1"></circle><circle
-                                cx="19"
-                                cy="12"
-                                r="1"></circle><circle cx="5" cy="12" r="1"
-                            ></circle>
-                        </svg>
-                    </span>
-                    {props.pageDescription2}
+                    {props.pageDescription}
                 </p>
                 <p class="mt-6 break-all rounded-lg bg-white p-4 text-sm">
                     {targetUrl}
@@ -177,7 +151,10 @@ const targetUrl = import.meta.env.PUBLIC_TARGET_URL ?? "";
                 "copy-button",
             ) as HTMLButtonElement | null;
             const copyIcon = copyButton?.querySelector(".copy-icon");
-            const intro = document.getElementById("intro");
+            const debugLink = document.getElementById(
+                "debug-link",
+            ) as HTMLAnchorElement | null;
+            const debugOutput = document.getElementById("detection-debug");
 
             function showManualInstructions() {
                 manualOpen?.classList.remove("hidden");
@@ -191,15 +168,37 @@ const targetUrl = import.meta.env.PUBLIC_TARGET_URL ?? "";
                 copyButton.classList.remove("copy-success");
                 void copyButton.offsetWidth;
                 copyButton.classList.add("copy-success", "bg-[#386641]");
-                copyButton.setAttribute("aria-label", "Link copied");
+                copyButton.setAttribute(
+                    "aria-label",
+                    copyButton.dataset.copiedLabel || "Link copied",
+                );
                 copyIcon.innerHTML = '<path d="M20 6 9 17l-5-5"></path>';
 
                 window.setTimeout(() => {
                     copyButton.classList.remove("copy-success", "bg-[#386641]");
-                    copyButton.setAttribute("aria-label", "Copy link");
+                    copyButton.setAttribute(
+                        "aria-label",
+                        copyButton.dataset.copyLabel || "Copy link",
+                    );
                     copyIcon.innerHTML =
                         '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>';
                 }, 1600);
+            }
+
+            function showDetectionDebug() {
+                if (!debugOutput) return;
+
+                debugOutput.textContent = JSON.stringify(
+                    (window as any).__WEBVIEW_REDIRECTER_DETECTION__ ?? {
+                        targetUrl,
+                        error: targetUrl
+                            ? "Detection report is not available yet."
+                            : "Missing PUBLIC_TARGET_URL",
+                    },
+                    null,
+                    2,
+                );
+                debugOutput.classList.remove("hidden");
             }
 
             async function copyTargetUrl() {
@@ -236,6 +235,10 @@ const targetUrl = import.meta.env.PUBLIC_TARGET_URL ?? "";
             }
 
             copyButton?.addEventListener("click", copyTargetUrl);
+            debugLink?.addEventListener("click", (event) => {
+                event.preventDefault();
+                showDetectionDebug();
+            });
         </script>
     </body>
 </html>

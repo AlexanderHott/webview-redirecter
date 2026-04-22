@@ -1,11 +1,11 @@
 ---
 import RedirectPage from "../components/RedirectPage.astro";
+import { getRedirectPageCopy } from "../lib/redirectPageTranslations";
 
+const locale = Astro.currentLocale ?? "en";
+const copy = getRedirectPageCopy(locale);
 ---
 <RedirectPage
-  htmlTitle="Open in browser"
-  pageTitle="Open this page in your browser."
-  pageDescription1="This page is open inside an in-app browser. Tap the"
-  pageDescription2={`icon, then choose "Open in browser" to continue.`}
-  pageFallbackDescription="If you do not see that option, copy the link and paste it into Safari or Chrome."
+  locale={locale}
+  {...copy}
 />

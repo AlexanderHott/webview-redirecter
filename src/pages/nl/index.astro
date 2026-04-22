@@ -1,0 +1,9 @@
+---
+import RedirectPage from "../../components/RedirectPage.astro";
+import { getRedirectPageCopy } from "../../lib/redirectPageTranslations";
+
+const locale = Astro.currentLocale ?? "nl";
+const copy = getRedirectPageCopy(locale);
+---
+
+<RedirectPage locale={locale} {...copy} />
